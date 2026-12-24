@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from app import create_app
 from aws.cloudwatch_service import CloudWatchService
 from aws.iam_service import IAMService
+from config.settings import _normalize_database_url
 from ml.anomaly_detection import AnomalyDetector
 from ml.dataset_generator import DatasetGenerator
 from ml.predictor import ResourcePredictor
@@ -109,6 +110,24 @@ class CloudMonitorTestCase(unittest.TestCase):
         iam = IAMService(region='us-east-1')
         perms = iam.verify_permissions()
         self.assertIn('recommended_policy', perms)
+
+    def test_database_url_normalization(self):
+        self.assertEqual(
+            _normalize_database_url('postgres://u:p@host:5432/db'),
+            'postgresql+psycopg2://u:p@host:5432/db',
+        )
+        self.assertEqual(
+            _normalize_database_url('postgresql://u:p@host:5432/db'),
+            'postgresql+psycopg2://u:p@host:5432/db',
+        )
+        self.assertEqual(
+            _normalize_database_url('postgresql+psycopg2://u:p@host:5432/db'),
+            'postgresql+psycopg2://u:p@host:5432/db',
+        )
+        self.assertEqual(
+            _normalize_database_url('mysql://u:p@host:3306/db'),
+            'mysql+pymysql://u:p@host:3306/db',
+        )
 
 
 if __name__ == '__main__':

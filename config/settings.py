@@ -23,7 +23,9 @@ def _normalize_database_url(url):
         return None
     cleaned = url.strip()
     if cleaned.startswith('postgres://'):
-        cleaned = 'postgresql://' + cleaned[len('postgres://'):]
+        cleaned = 'postgresql+psycopg2://' + cleaned[len('postgres://'):]
+    elif cleaned.startswith('postgresql://'):
+        cleaned = 'postgresql+psycopg2://' + cleaned[len('postgresql://'):]
     elif cleaned.startswith('mysql://'):
         cleaned = 'mysql+pymysql://' + cleaned[len('mysql://'):]
     return cleaned
