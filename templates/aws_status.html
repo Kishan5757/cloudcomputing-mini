@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}AWS Status - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>AWS CloudWatch &amp; IAM Diagnostics</h1>
+        <p class="subtitle">Region: {{ region }} | Mode: {{ 'Simulation' if simulation_mode else 'Live AWS' }}</p>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <h2>CloudWatch Integration</h2>
+        <p>Client Available:
+            <span class="badge {% if cloudwatch_available %}badge-success{% else %}badge-warning{% endif %}">
+                {{ cloudwatch_available }}
+            </span>
+        </p>
+        <p class="subtitle" style="margin-top: 0.5rem;">
+            When AWS credentials are not configured, CloudMonitor automatically runs in simulation mode.
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>IAM Identity &amp; Permissions</h2>
+        <p>Credentials Available:
+            <span class="badge {% if iam_permissions.available %}badge-success{% else %}badge-warning{% endif %}">
+                {{ iam_permissions.available }}
+            </span>
+        </p>
+        <p class="subtitle" style="margin-top: 0.5rem;">
+            Required actions: {{ iam_permissions.required_actions|join(', ') }}
+        </p>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Recommended Least-Privilege IAM Policy</h2>
+    <pre>{{ iam_permissions.recommended_policy | tojson(indent=2) }}</pre>
+</div>
+{% endblock %}

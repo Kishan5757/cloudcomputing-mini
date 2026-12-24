@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Alerts - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Alerts</h1>
+        <p class="subtitle">Filter, inspect, and resolve infrastructure threshold alerts</p>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+        <a href="{{ url_for('alerts.history') }}" class="btn btn-secondary">Alert History</a>
+        {% if current_user.is_admin %}
+            <a href="{{ url_for('alerts.settings') }}" class="btn">Threshold Settings</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <h2>Filter Alerts</h2>
+    <form method="GET" action="{{ url_for('alerts.index') }}">
+        <div class="form-row">
+            <select name="severity">
+                <option value="">All Severities</option>
+                <option value="critical" {% if filters.severity == 'critical' %}selected{% endif %}>Critical</option>
+                <option value="warning" {% if filters.severity == 'warning' %}selected{% endif %}>Warning</option>
+                <option value="info" {% if filters.severity == 'info' %}selected{% endif %}>Info</option>
+            </select>
+            <select name="resolved">
+                <option value="">All Statuses</option>
+                <option value="unresolved" {% if filters.resolved == 'unresolved' %}selected{% endif %}>Unresolved</option>
+                <option value="resolved" {% if filters.resolved == 'resolved' %}selected{% endif %}>Resolved</option>
+            </select>
+            <select name="server_id">
+                <option value="">All Servers</option>
+                {% for srv in servers %}
+                    <option value="{{ srv.id }}" {% if filters.server_id == srv.id|string %}selected{% endif %}>{{ srv.server_name }}</option>
+                {% endfor %}
+            </select>
+            <input type="date" name="start_date" value="{{ filters.start_date }}">
+            <input type="date" name="end_date" value="{{ filters.end_date }}">
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+            <button type="submit" class="btn btn-sm">Apply Filters</button>
+            <a href="{{ url_for('alerts.index') }}" class="btn btn-sm btn-secondary">Reset</a>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Alerts ({{ pagination.total }})</h2>
+    {% if alerts %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Severity</th>
+                    <th>Server</th>
+                    <th>Metric</th>
+                    <th>Message</th>
+                    <th>Created (UTC)</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in alerts %}
+                    {% set srv = servers_map.get(alert.server_id) %}
+                    <tr>
+                        <td>
+                            <span class="badge {% if alert.severity == 'critical' %}badge-danger{% elif alert.severity == 'warning' %}badge-warning{% else %}badge-info{% endif %}">
+                                {{ alert.severity }}
+                            </span>
+                        </td>
+                        <td>{{ srv.server_name if srv else alert.server_id }}</td>
+                        <td>{{ alert.metric_name }} ({{ alert.metric_value }})</td>
+                        <td>{{ alert.message }}</td>
+                        <td>{{ alert.created_at.strftime('%Y-%m-%d %H:%M') if alert.created_at else '-' }}</td>
+                        <td>
+                            {% if alert.is_resolved %}
+                                <span class="badge badge-success">Resolved</span>
+                            {% else %}
+                                <span class="badge badge-danger">Active</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if not alert.is_resolved %}
+                                <form method="POST" action="{{ url_for('alerts.resolve', alert_id=alert.id) }}">
+                                    <button type="submit" class="btn btn-sm btn-secondary">Resolve</button>
+                                </form>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if pagination.pages > 1 %}
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
+                <span class="subtitle">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+                <div style="display: flex; gap: 0.5rem;">
+                    {% if pagination.has_prev %}
+                        <a class="btn btn-sm btn-secondary" href="{{ url_for('alerts.index', page=pagination.prev_num, severity=filters.severity, resolved=filters.resolved, server_id=filters.server_id, start_date=filters.start_date, end_date=filters.end_date) }}">Previous</a>
+                    {% endif %}
+                    {% if pagination.has_next %}
+                        <a class="btn btn-sm btn-secondary" href="{{ url_for('alerts.index', page=pagination.next_num, severity=filters.severity, resolved=filters.resolved, server_id=filters.server_id, start_date=filters.start_date, end_date=filters.end_date) }}">Next</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    {% else %}
+        <p class="subtitle">No alerts match the selected filters.</p>
+    {% endif %}
+</div>
+{% endblock %}

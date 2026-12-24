@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: cloudmonitor
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    healthCheckPath: /api/health
+    envVars:
+      - key: FLASK_CONFIG
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SIMULATION_MODE
+        value: "true"
+      - key: AWS_REGION
+        value: us-east-1
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cloudmonitor-db
+          property: connectionString
+
+databases:
+  - name: cloudmonitor-db
+    plan: free

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Register - CloudMonitor{% endblock %}
+
+{% block content %}
+<div style="max-width: 460px; margin: 2.5rem auto;">
+    <div class="card">
+        <h2>Create Account</h2>
+        <p class="subtitle" style="margin-bottom: 1rem;">
+            Register a CloudMonitor account to access dashboards and alerts.
+        </p>
+        <form method="POST" action="{{ url_for('auth.register') }}">
+            <div style="margin-bottom: 0.75rem;">
+                <input type="text" name="username" placeholder="Username (min 3 characters)" minlength="3" required>
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+                <input type="email" name="email" placeholder="Email address" required>
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+                <input type="password" name="password" placeholder="Password (min 6 characters)" minlength="6" required>
+            </div>
+            <div style="margin-bottom: 1rem;">
+                <input type="password" name="confirm_password" placeholder="Confirm password" minlength="6" required>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+                <button type="submit" class="btn">Register</button>
+                <a href="{{ url_for('auth.login') }}" class="subtitle">Already have an account? Sign in</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

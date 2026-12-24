@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite database & generated runtime PDFs
+instance/
+*.db
+*.sqlite
+*.sqlite3
+reports/generated/*.pdf
+reports/CloudMonitor_*.pdf
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

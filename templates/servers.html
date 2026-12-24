@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Servers - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Cloud Server Inventory</h1>
+        <p class="subtitle">Manage monitored EC2 and simulated instances</p>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Add Monitored Server</h2>
+    <form method="POST" action="{{ url_for('monitoring.servers') }}">
+        <div class="form-row">
+            <input type="text" name="server_name" placeholder="Server name (e.g. worker-01)" required>
+            <input type="text" name="ip_address" placeholder="IP address (e.g. 10.0.1.60)">
+            <input type="text" name="instance_id" placeholder="EC2 Instance ID (optional)">
+            <select name="server_type">
+                <option value="t2.micro">t2.micro</option>
+                <option value="t2.small">t2.small</option>
+                <option value="t2.medium">t2.medium</option>
+                <option value="t2.large">t2.large</option>
+                <option value="t3.medium">t3.medium</option>
+            </select>
+            <select name="region">
+                <option value="us-east-1">us-east-1</option>
+                <option value="us-west-2">us-west-2</option>
+                <option value="eu-west-1">eu-west-1</option>
+            </select>
+            <input type="text" name="os_type" value="Ubuntu 22.04 LTS" placeholder="OS Type">
+        </div>
+        <button type="submit" class="btn">Add Server</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Registered Servers ({{ servers|length }})</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Instance ID</th>
+                <th>IP</th>
+                <th>Type</th>
+                <th>Region</th>
+                <th>OS</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for srv in servers %}
+                <tr>
+                    <td><strong>{{ srv.server_name }}</strong></td>
+                    <td>{{ srv.instance_id or '-' }}</td>
+                    <td>{{ srv.ip_address or '-' }}</td>
+                    <td>{{ srv.server_type or '-' }}</td>
+                    <td>{{ srv.region }}</td>
+                    <td>{{ srv.os_type }}</td>
+                    <td>
+                        <span class="badge {% if srv.status == 'running' %}badge-success{% else %}badge-muted{% endif %}">
+                            {{ srv.status }}
+                        </span>
+                    </td>
+                    <td>
+                        <form method="POST" action="{{ url_for('monitoring.toggle_server', server_id=srv.id) }}">
+                            <button type="submit" class="btn btn-sm btn-secondary">
+                                {% if srv.status == 'running' %}Stop{% else %}Start{% endif %}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

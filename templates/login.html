@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Login - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="max-width: 820px; margin: 2rem auto;">
+    <div class="card">
+        <h2>Sign In</h2>
+        <p class="subtitle" style="margin-bottom: 1rem;">
+            Demo credentials: <code>admin</code> / <code>admin123</code> or <code>demo_user</code> / <code>user123</code>
+        </p>
+        <form method="POST" action="{{ url_for('auth.login') }}">
+            <div style="margin-bottom: 0.75rem;">
+                <input type="text" name="username" placeholder="Username or Email" required>
+            </div>
+            <div style="margin-bottom: 0.9rem;">
+                <input type="password" name="password" placeholder="Password" required>
+            </div>
+            <button type="submit" class="btn">Sign In</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Create Account</h2>
+        <form method="POST" action="{{ url_for('auth.register') }}">
+            <div style="margin-bottom: 0.75rem;">
+                <input type="text" name="username" placeholder="Username" required>
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+                <input type="email" name="email" placeholder="Email" required>
+            </div>
+            <div style="margin-bottom: 0.9rem;">
+                <input type="password" name="password" placeholder="Password" required>
+            </div>
+            <button type="submit" class="btn btn-secondary">Register</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ report.report_name }} - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ report.report_name }}</h1>
+        <p class="subtitle">
+            Type: <span class="badge badge-info">{{ report.report_type }}</span>
+            &middot; Window: {{ report.start_date.strftime('%Y-%m-%d %H:%M') if report.start_date else '-' }}
+            to {{ report.end_date.strftime('%Y-%m-%d %H:%M') if report.end_date else '-' }} UTC
+        </p>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+        {% if file_exists %}
+            <a class="btn" href="{{ url_for('reports.download', report_id=report.id) }}">Download PDF</a>
+        {% endif %}
+        <a class="btn btn-secondary" href="{{ url_for('reports.index') }}">Back to Reports</a>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Server Metrics Summary</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Server</th>
+                <th>Samples</th>
+                <th>Avg CPU</th>
+                <th>Max CPU</th>
+                <th>Avg Memory</th>
+                <th>Max Memory</th>
+                <th>Avg Disk</th>
+                <th>Anomalies</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in metrics_summary %}
+                <tr>
+                    <td><strong>{{ row.server.server_name }}</strong></td>
+                    <td>{{ row.sample_count }}</td>
+                    <td>{{ row.avg_cpu }}%</td>
+                    <td>{{ row.max_cpu }}%</td>
+                    <td>{{ row.avg_memory }}%</td>
+                    <td>{{ row.max_memory }}%</td>
+                    <td>{{ row.avg_disk }}%</td>
+                    <td>
+                        <span class="badge {% if row.anomaly_count > 0 %}badge-warning{% else %}badge-success{% endif %}">
+                            {{ row.anomaly_count }}
+                        </span>
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>Alerts During Report Window ({{ alerts|length }})</h2>
+    {% if alerts %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Severity</th>
+                    <th>Server</th>
+                    <th>Message</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in alerts %}
+                    {% set srv = servers_map.get(alert.server_id) %}
+                    <tr>
+                        <td><span class="badge {% if alert.severity == 'critical' %}badge-danger{% else %}badge-warning{% endif %}">{{ alert.severity }}</span></td>
+                        <td>{{ srv.server_name if srv else alert.server_id }}</td>
+                        <td>{{ alert.message }}</td>
+                        <td>
+                            {% if alert.is_resolved %}
+                                <span class="badge badge-success">Resolved</span>
+                            {% else %}
+                                <span class="badge badge-danger">Active</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="subtitle">No alerts were triggered during this report window.</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Alert History - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Alert History &amp; Trends</h1>
+        <p class="subtitle">Historical alert distribution over the last {{ days }} days</p>
+    </div>
+    <a href="{{ url_for('alerts.index') }}" class="btn btn-secondary">Back to Alerts</a>
+</div>
+
+<div class="grid-4">
+    <div class="card">
+        <div class="stat-label">Total Alerts</div>
+        <div class="stat-value">{{ total_alerts }}</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Unresolved</div>
+        <div class="stat-value">{{ unresolved_count }}</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Resolved</div>
+        <div class="stat-value">{{ resolved_count }}</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Critical ({{ days }}d)</div>
+        <div class="stat-value">{{ severity_counts.get('critical', 0) }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Daily Alert Volume ({{ days }} Days)</h2>
+    <canvas id="historyChart" height="110"></canvas>
+</div>
+
+<div class="card">
+    <h2>Recent Historical Alerts ({{ alerts|length }})</h2>
+    {% if alerts %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Server</th>
+                    <th>Severity</th>
+                    <th>Metric</th>
+                    <th>Message</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in alerts[:30] %}
+                    {% set srv = servers_map.get(alert.server_id) %}
+                    <tr>
+                        <td>{{ alert.created_at.strftime('%Y-%m-%d %H:%M') if alert.created_at else '-' }}</td>
+                        <td>{{ srv.server_name if srv else alert.server_id }}</td>
+                        <td><span class="badge {% if alert.severity == 'critical' %}badge-danger{% else %}badge-warning{% endif %}">{{ alert.severity }}</span></td>
+                        <td>{{ alert.metric_name }} ({{ alert.metric_value }})</td>
+                        <td>{{ alert.message }}</td>
+                        <td>
+                            {% if alert.is_resolved %}
+                                <span class="badge badge-success">Resolved</span>
+                            {% else %}
+                                <span class="badge badge-danger">Active</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="subtitle">No alerts found in this time range.</p>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof Chart === 'undefined') return;
+    const chartData = {{ chart_data | tojson }};
+    const ctx = document.getElementById('historyChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: chartData.labels || [],
+            datasets: [
+                { label: 'Critical', data: chartData.critical || [], backgroundColor: '#ef4444' },
+                { label: 'Warning', data: chartData.warning || [], backgroundColor: '#f59e0b' }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#cbd5e1' } } },
+            scales: {
+                x: { stacked: true, ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+                y: { stacked: true, beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: '#334155' } }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

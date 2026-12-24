@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Infrastructure Overview</h1>
+        <p class="subtitle">
+            Real-time server metrics, ML anomaly detection, and alert monitoring
+            {% if simulation_mode %}
+                <span class="badge badge-info">Simulation Mode</span>
+            {% else %}
+                <span class="badge badge-success">AWS Live Mode</span>
+            {% endif %}
+        </p>
+    </div>
+    <button id="collectBtn" class="btn" onclick="collectMetrics()">Refresh Metrics</button>
+</div>
+
+<div class="grid-4">
+    <div class="card">
+        <div class="stat-label">Servers Running / Offline</div>
+        <div class="stat-value">{{ active_servers }} / {{ offline_servers }}</div>
+        <div class="subtitle">Total: {{ total_servers }}</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Average CPU</div>
+        <div class="stat-value">{{ avg_cpu }}%</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Average Memory</div>
+        <div class="stat-value">{{ avg_memory }}%</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Average Disk / Active Alerts</div>
+        <div class="stat-value">{{ avg_disk }}% / {{ active_alerts|length }}</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <h2>Server Metrics Timeline (24h)</h2>
+        <div style="margin-bottom: 0.75rem;">
+            <select id="serverSelect" onchange="loadServerChart(this.value)">
+                {% for srv in servers %}
+                    <option value="{{ srv.id }}">{{ srv.server_name }} ({{ srv.region }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <canvas id="metricsChart" height="150"></canvas>
+    </div>
+
+    <div class="card">
+        <h2>Recent Alerts ({{ recent_alerts|length }})</h2>
+        {% if recent_alerts %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Severity</th>
+                        <th>Message</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for alert in recent_alerts[:6] %}
+                        <tr>
+                            <td>
+                                <span class="badge {% if alert.severity == 'critical' %}badge-danger{% elif alert.severity == 'warning' %}badge-warning{% else %}badge-info{% endif %}">
+                                    {{ alert.severity }}
+                                </span>
+                            </td>
+                            <td>{{ alert.message }}</td>
+                            <td>
+                                {% if alert.is_resolved %}
+                                    <span class="badge badge-success">Resolved</span>
+                                {% else %}
+                                    <span class="badge badge-danger">Active</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if not alert.is_resolved %}
+                                    <form method="POST" action="{{ url_for('alerts.resolve', alert_id=alert.id) }}">
+                                        <button type="submit" class="btn btn-sm btn-secondary">Resolve</button>
+                                    </form>
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="subtitle">No recent alerts recorded.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <h2>Server Health Status</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Server</th>
+                <th>Type / Region</th>
+                <th>Status</th>
+                <th>Health</th>
+                <th>CPU</th>
+                <th>Memory</th>
+                <th>Disk</th>
+                <th>ML Anomaly</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in server_health %}
+                {% set srv = item.server %}
+                {% set m = item.latest_metric %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('monitoring.server_detail', server_id=srv.id) }}"><strong>{{ srv.server_name }}</strong></a><br>
+                        <span class="subtitle">{{ srv.ip_address or 'N/A' }}</span>
+                    </td>
+                    <td>{{ srv.server_type or '-' }} / {{ srv.region }}</td>
+                    <td>
+                        <span class="badge {% if srv.status == 'running' %}badge-success{% else %}badge-muted{% endif %}">
+                            {{ srv.status }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if item.health_status == 'healthy' %}badge-success{% elif item.health_status == 'warning' %}badge-warning{% elif item.health_status == 'critical' %}badge-danger{% else %}badge-muted{% endif %}">
+                            {{ item.health_status }}
+                        </span>
+                    </td>
+                    <td>{{ '%.1f%%'|format(m.cpu_usage) if m and m.cpu_usage is not none else '-' }}</td>
+                    <td>{{ '%.1f%%'|format(m.memory_usage) if m and m.memory_usage is not none else '-' }}</td>
+                    <td>{{ '%.1f%%'|format(m.disk_usage) if m and m.disk_usage is not none else '-' }}</td>
+                    <td>
+                        {% if m and m.is_anomaly %}
+                            <span class="badge badge-danger">Anomaly ({{ m.anomaly_score }})</span>
+                        {% elif m %}
+                            <span class="badge badge-success">Normal</span>
+                        {% else %}
+                            <span class="badge badge-muted">No Data</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>Optimization &amp; Health Recommendations</h2>
+    <div id="recommendationsList" class="subtitle">Loading recommendations...</div>
+</div>
+
+<script>
+let chartInstance = null;
+
+async function loadServerChart(serverId) {
+    if (!serverId || typeof Chart === 'undefined') return;
+    const resp = await fetch(`/monitoring/data/${serverId}`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const labels = (data.metrics || []).map(m => m.timestamp ? m.timestamp.slice(11, 16) : '');
+    const cpu = (data.metrics || []).map(m => m.cpu_usage);
+    const mem = (data.metrics || []).map(m => m.memory_usage);
+    const disk = (data.metrics || []).map(m => m.disk_usage);
+
+    const ctx = document.getElementById('metricsChart').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: 'CPU %', data: cpu, borderColor: '#38bdf8', tension: 0.3 },
+                { label: 'Memory %', data: mem, borderColor: '#f59e0b', tension: 0.3 },
+                { label: 'Disk %', data: disk, borderColor: '#22c55e', tension: 0.3 }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#cbd5e1' } } },
+            scales: {
+                x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+                y: { min: 0, max: 100, ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+            }
+        }
+    });
+}
+
+async function loadRecommendations() {
+    const el = document.getElementById('recommendationsList');
+    try {
+        const resp = await fetch('/api/recommendations');
+        if (!resp.ok) {
+            el.textContent = 'Unable to load recommendations.';
+            return;
+        }
+        const data = await resp.json();
+        const recs = data.recommendations || [];
+        if (!recs.length) {
+            el.textContent = 'All running servers look healthy. No immediate actions recommended.';
+            return;
+        }
+        el.replaceChildren();
+        recs.forEach(r => {
+            const priority = r.priority || r.type || 'info';
+            const badgeClass = priority === 'high' || priority === 'danger'
+                ? 'badge-danger'
+                : priority === 'medium' || priority === 'warning'
+                    ? 'badge-warning'
+                    : priority === 'success'
+                        ? 'badge-success'
+                        : 'badge-info';
+
+            const row = document.createElement('div');
+            row.style.padding = '0.55rem 0';
+            row.style.borderBottom = '1px solid var(--border)';
+
+            const badge = document.createElement('span');
+            badge.className = `badge ${badgeClass}`;
+            badge.textContent = priority;
+
+            const title = document.createElement('strong');
+            title.style.color = 'var(--text)';
+            title.style.marginLeft = '0.4rem';
+            title.textContent = r.title || '';
+
+            const desc = document.createElement('div');
+            desc.className = 'subtitle';
+            desc.style.marginTop = '0.2rem';
+            desc.textContent = r.description || r.message || '';
+
+            row.appendChild(badge);
+            row.appendChild(title);
+            row.appendChild(desc);
+            el.appendChild(row);
+        });
+    } catch (err) {
+        el.textContent = 'Unable to load recommendations.';
+    }
+}
+
+async function collectMetrics() {
+    const btn = document.getElementById('collectBtn');
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+    try {
+        await fetch('/monitoring/refresh', { method: 'POST' });
+    } finally {
+        window.location.reload();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const sel = document.getElementById('serverSelect');
+    if (sel && sel.value) loadServerChart(sel.value);
+    loadRecommendations();
+});
+</script>
+{% endblock %}

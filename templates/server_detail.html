@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}{{ server.server_name }} - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ server.server_name }}</h1>
+        <p class="subtitle">
+            {{ server.instance_id or 'N/A' }} &middot; {{ server.ip_address or 'N/A' }} &middot;
+            {{ server.server_type or '-' }} &middot; {{ server.region }} &middot; {{ server.os_type }}
+        </p>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+        <button id="refreshBtn" class="btn" onclick="refreshServer()">Refresh Metrics</button>
+        <a href="{{ url_for('monitoring.index') }}" class="btn btn-secondary">Back to Monitoring</a>
+    </div>
+</div>
+
+<div class="grid-4">
+    <div class="card">
+        <div class="stat-label">Status</div>
+        <div class="stat-value" style="font-size: 1.4rem;">{{ server.status|upper }}</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Latest CPU</div>
+        <div class="stat-value">{{ '%.1f%%'|format(latest_metric.cpu_usage) if latest_metric and latest_metric.cpu_usage is not none else '-' }}</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Latest Memory</div>
+        <div class="stat-value">{{ '%.1f%%'|format(latest_metric.memory_usage) if latest_metric and latest_metric.memory_usage is not none else '-' }}</div>
+    </div>
+    <div class="card">
+        <div class="stat-label">24h Anomalies</div>
+        <div class="stat-value">{{ anomaly_count }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Last 24 Hours Resource Usage</h2>
+    <canvas id="detailChart" height="110"></canvas>
+</div>
+
+{% if predictions %}
+<div class="card">
+    <h2>24-Hour ML Forecasts</h2>
+    <div class="grid-4" style="margin-bottom: 0;">
+        {% if predictions.cpu %}
+        <div>
+            <div class="stat-label">Predicted CPU (24h)</div>
+            <div class="stat-value" style="font-size: 1.3rem;">{{ predictions.cpu.predicted_value }}%</div>
+            <span class="badge badge-info">{{ predictions.cpu.trend }}</span>
+        </div>
+        {% endif %}
+        {% if predictions.memory %}
+        <div>
+            <div class="stat-label">Predicted Memory (24h)</div>
+            <div class="stat-value" style="font-size: 1.3rem;">{{ predictions.memory.predicted_value }}%</div>
+            <span class="badge badge-info">{{ predictions.memory.trend }}</span>
+        </div>
+        {% endif %}
+        {% if predictions.disk %}
+        <div>
+            <div class="stat-label">Disk 90% Capacity</div>
+            {% if predictions.disk.will_exceed %}
+                <div class="stat-value" style="font-size: 1.3rem;">{{ predictions.disk.hours_until_threshold }}h</div>
+                <span class="badge badge-warning">Approaching</span>
+            {% else %}
+                <div class="stat-value" style="font-size: 1.3rem;">Safe</div>
+                <span class="badge badge-success">{{ predictions.disk.trend }}</span>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>Server Alerts ({{ alerts|length }})</h2>
+    {% if alerts %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Severity</th>
+                    <th>Metric</th>
+                    <th>Message</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in alerts %}
+                    <tr>
+                        <td><span class="badge {% if alert.severity == 'critical' %}badge-danger{% else %}badge-warning{% endif %}">{{ alert.severity }}</span></td>
+                        <td>{{ alert.metric_name }} ({{ alert.metric_value }})</td>
+                        <td>{{ alert.message }}</td>
+                        <td>
+                            {% if alert.is_resolved %}
+                                <span class="badge badge-success">Resolved</span>
+                            {% else %}
+                                <span class="badge badge-danger">Active</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if not alert.is_resolved %}
+                                <form method="POST" action="{{ url_for('alerts.resolve', alert_id=alert.id) }}">
+                                    <button type="submit" class="btn btn-sm btn-secondary">Resolve</button>
+                                </form>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="subtitle">No alerts recorded for this server.</p>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    if (typeof Chart === 'undefined') return;
+    const resp = await fetch('/monitoring/data/{{ server.id }}');
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const ctx = document.getElementById('detailChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: (data.labels || []).map(l => l.slice(11, 16)),
+            datasets: [
+                { label: 'CPU %', data: data.cpu_usage || [], borderColor: '#38bdf8', tension: 0.3 },
+                { label: 'Memory %', data: data.memory_usage || [], borderColor: '#f59e0b', tension: 0.3 },
+                { label: 'Disk %', data: data.disk_usage || [], borderColor: '#22c55e', tension: 0.3 }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#cbd5e1' } } },
+            scales: {
+                x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+                y: { min: 0, max: 100, ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+            }
+        }
+    });
+});
+
+async function refreshServer() {
+    const btn = document.getElementById('refreshBtn');
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+    try {
+        await fetch('/monitoring/refresh', { method: 'POST' });
+    } finally {
+        window.location.reload();
+    }
+}
+</script>
+{% endblock %}

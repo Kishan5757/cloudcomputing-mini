@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Reports - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Monitoring Reports</h1>
+        <p class="subtitle">Generate, view, and download PDF infrastructure summary reports</p>
+    </div>
+    <form method="POST" action="{{ url_for('reports.generate') }}" style="display:flex; gap:0.5rem; align-items:center;">
+        <select name="report_type" style="width:auto;">
+            <option value="daily">Daily Report</option>
+            <option value="weekly">Weekly Report</option>
+            <option value="monthly">Monthly Report</option>
+        </select>
+        <button type="submit" class="btn">Generate PDF Report</button>
+    </form>
+</div>
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+        <h2 style="margin:0;">Generated Reports ({{ reports|length }})</h2>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            {% set active_type = selected_type|default('all') %}
+            {% set counts = report_counts|default({}) %}
+            <a class="btn btn-sm {% if active_type == 'all' %}{% else %}btn-secondary{% endif %}" href="{{ url_for('reports.index') }}">
+                All ({{ counts.get('all', reports|length) }})
+            </a>
+            <a class="btn btn-sm {% if active_type == 'daily' %}{% else %}btn-secondary{% endif %}" href="{{ url_for('reports.index', type='daily') }}">
+                Daily ({{ counts.get('daily', 0) }})
+            </a>
+            <a class="btn btn-sm {% if active_type == 'weekly' %}{% else %}btn-secondary{% endif %}" href="{{ url_for('reports.index', type='weekly') }}">
+                Weekly ({{ counts.get('weekly', 0) }})
+            </a>
+            <a class="btn btn-sm {% if active_type == 'monthly' %}{% else %}btn-secondary{% endif %}" href="{{ url_for('reports.index', type='monthly') }}">
+                Monthly ({{ counts.get('monthly', 0) }})
+            </a>
+        </div>
+    </div>
+    {% if reports %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Report Name</th>
+                    <th>Type</th>
+                    <th>Period (UTC)</th>
+                    <th>Updated (UTC)</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rep in reports %}
+                    <tr>
+                        <td><strong>{{ rep.report_name }}</strong></td>
+                        <td><span class="badge badge-info">{{ rep.report_type }}</span></td>
+                        <td>
+                            {{ rep.start_date.strftime('%Y-%m-%d %H:%M') if rep.start_date else '-' }}
+                            &rarr;
+                            {{ rep.end_date.strftime('%Y-%m-%d %H:%M') if rep.end_date else '-' }}
+                        </td>
+                        <td>{{ rep.created_at.strftime('%Y-%m-%d %H:%M') if rep.created_at else '-' }}</td>
+                        <td style="display: flex; gap: 0.5rem;">
+                            <a class="btn btn-sm btn-secondary" href="{{ url_for('reports.view', report_id=rep.id) }}">View</a>
+                            <a class="btn btn-sm" href="{{ url_for('reports.download', report_id=rep.id) }}">Download PDF</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="subtitle">No PDF reports generated yet. Click "Generate PDF Report" to create one.</p>
+    {% endif %}
+</div>
+{% endblock %}

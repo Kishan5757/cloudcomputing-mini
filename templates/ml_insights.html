@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}ML Insights - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>ML Anomaly Detection &amp; Capacity Forecasting</h1>
+        <p class="subtitle">
+            IsolationForest model status:
+            {% if model_trained %}
+                <span class="badge badge-success">Trained</span>
+            {% else %}
+                <span class="badge badge-warning">Threshold Fallback</span>
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+<div class="card">
+    <h2>24-Hour Resource Forecasts &amp; Capacity Predictions</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Server</th>
+                <th>Samples</th>
+                <th>Anomalies</th>
+                <th>CPU (24h Forecast / Trend)</th>
+                <th>Memory (24h Forecast / Trend)</th>
+                <th>Disk 90% Capacity ETA</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in insights %}
+                <tr>
+                    <td><strong>{{ item.server.server_name }}</strong></td>
+                    <td>{{ item.sample_count }}</td>
+                    <td>
+                        <span class="badge {% if item.anomaly_count > 0 %}badge-warning{% else %}badge-success{% endif %}">
+                            {{ item.anomaly_count }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if item.cpu_prediction %}
+                            {{ item.cpu_prediction.predicted_value }}%
+                            <span class="badge badge-info">{{ item.cpu_prediction.trend }}</span>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.memory_prediction %}
+                            {{ item.memory_prediction.predicted_value }}%
+                            <span class="badge badge-info">{{ item.memory_prediction.trend }}</span>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.disk_capacity %}
+                            {% if item.disk_capacity.will_exceed %}
+                                <span class="badge badge-warning">{{ item.disk_capacity.hours_until_threshold }}h</span>
+                            {% else %}
+                                <span class="badge badge-success">Safe ({{ item.disk_capacity.trend }})</span>
+                            {% endif %}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

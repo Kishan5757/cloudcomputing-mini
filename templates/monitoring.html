@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Monitoring - CloudMonitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Server Monitoring</h1>
+        <p class="subtitle">
+            Live resource utilization across all registered servers
+            {% if simulation_mode %}
+                <span class="badge badge-info">Simulation Mode</span>
+            {% else %}
+                <span class="badge badge-success">AWS Live Mode</span>
+            {% endif %}
+        </p>
+    </div>
+    <button id="refreshBtn" class="btn" onclick="refreshAll()">Refresh All Metrics</button>
+</div>
+
+<div class="card">
+    <h2>Monitored Servers ({{ server_metrics|length }})</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Server</th>
+                <th>IP / Type</th>
+                <th>Status</th>
+                <th>CPU</th>
+                <th>Memory</th>
+                <th>Disk</th>
+                <th>Net In / Out</th>
+                <th>Active Alerts</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in server_metrics %}
+                {% set srv = item.server %}
+                {% set m = item.metric %}
+                <tr>
+                    <td>
+                        <strong>{{ srv.server_name }}</strong><br>
+                        <span class="subtitle">{{ srv.region }} &middot; {{ srv.os_type }}</span>
+                    </td>
+                    <td>{{ srv.ip_address or '-' }}<br><span class="subtitle">{{ srv.server_type or '-' }}</span></td>
+                    <td>
+                        <span class="badge {% if srv.status == 'running' %}badge-success{% else %}badge-muted{% endif %}">
+                            {{ srv.status }}
+                        </span>
+                    </td>
+                    <td>{{ '%.1f%%'|format(m.cpu_usage) if m and m.cpu_usage is not none else '-' }}</td>
+                    <td>{{ '%.1f%%'|format(m.memory_usage) if m and m.memory_usage is not none else '-' }}</td>
+                    <td>{{ '%.1f%%'|format(m.disk_usage) if m and m.disk_usage is not none else '-' }}</td>
+                    <td>
+                        {% if m and m.network_in is not none %}
+                            {{ '%.1f'|format(m.network_in) }} / {{ '%.1f'|format(m.network_out or 0) }} MB/s
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.active_alerts > 0 %}
+                            <span class="badge badge-danger">{{ item.active_alerts }}</span>
+                        {% else %}
+                            <span class="badge badge-success">0</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a class="btn btn-sm btn-secondary" href="{{ url_for('monitoring.server_detail', server_id=srv.id) }}">Inspect</a>
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+async function refreshAll() {
+    const btn = document.getElementById('refreshBtn');
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+    try {
+        await fetch('/monitoring/refresh', { method: 'POST' });
+    } finally {
+        window.location.reload();
+    }
+}
+</script>
+{% endblock %}
