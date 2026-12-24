@@ -2,11 +2,14 @@ services:
   - type: web
     name: cloudmonitor
     runtime: python
+    region: oregon
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    startCommand: gunicorn -c gunicorn.conf.py app:app
     healthCheckPath: /api/health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
       - key: FLASK_CONFIG
         value: production
       - key: SECRET_KEY
@@ -17,6 +20,8 @@ services:
         value: us-east-1
       - key: SESSION_COOKIE_SECURE
         value: "true"
+      - key: WEB_CONCURRENCY
+        value: "1"
       - key: DATABASE_URL
         fromDatabase:
           name: cloudmonitor-db
@@ -24,4 +29,5 @@ services:
 
 databases:
   - name: cloudmonitor-db
+    region: oregon
     plan: free

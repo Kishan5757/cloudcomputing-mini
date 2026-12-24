@@ -109,6 +109,7 @@ def seed_initial_data():
         'monitor-server-01': (18.0, 36.0, 29.0, 15.0, 12.0),
     }
 
+    metric_candidates = []
     for srv in servers:
         base_cpu, base_mem, base_disk, base_nin, base_nout = baselines[srv.server_name]
         for step in range(16):
@@ -124,28 +125,35 @@ def seed_initial_data():
             nin = round(max(1.0, (185.0 if is_spike else base_nin + rng.uniform(-10, 12))), 2)
             nout = round(max(1.0, (172.0 if is_spike else base_nout + rng.uniform(-9, 11))), 2)
 
-            det = _detector.detect([{
+            metric_candidates.append({
+                'server_id': srv.id,
                 'cpu_usage': cpu,
                 'memory_usage': mem,
                 'disk_usage': disk,
                 'network_in': nin,
                 'network_out': nout,
-            }])[0]
+                'disk_read': round(rng.uniform(3.0, 35.0), 2),
+                'disk_write': round(rng.uniform(2.0, 28.0), 2),
+                'server_uptime': float(86400 * 14 + step * 7200),
+                'timestamp': ts,
+            })
 
-            db.session.add(ResourceMetric(
-                server_id=srv.id,
-                cpu_usage=cpu,
-                memory_usage=mem,
-                disk_usage=disk,
-                network_in=nin,
-                network_out=nout,
-                disk_read=round(rng.uniform(3.0, 35.0), 2),
-                disk_write=round(rng.uniform(2.0, 28.0), 2),
-                server_uptime=float(86400 * 14 + step * 7200),
-                is_anomaly=bool(det['is_anomaly']),
-                anomaly_score=det['anomaly_score'],
-                timestamp=ts,
-            ))
+    detections = _detector.detect(metric_candidates)
+    for item, det in zip(metric_candidates, detections):
+        db.session.add(ResourceMetric(
+            server_id=item['server_id'],
+            cpu_usage=item['cpu_usage'],
+            memory_usage=item['memory_usage'],
+            disk_usage=item['disk_usage'],
+            network_in=item['network_in'],
+            network_out=item['network_out'],
+            disk_read=item['disk_read'],
+            disk_write=item['disk_write'],
+            server_uptime=item['server_uptime'],
+            is_anomaly=bool(det['is_anomaly']),
+            anomaly_score=det['anomaly_score'],
+            timestamp=item['timestamp'],
+        ))
 
     sample_alerts = [
         Alert(
